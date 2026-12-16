@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDownRight,
@@ -12,6 +12,7 @@ import {
   Database,
   History,
   RefreshCw,
+  Radio,
   Search,
   Swords,
   Trophy,
@@ -20,6 +21,7 @@ import {
 import { champion, colors, Icon, Logo, Place, RankTag, splash } from './Art'
 import { KChart, Spark, useWidth } from './Charts'
 import { Details, Dialog, Rules, Sync } from './Panels'
+import { Preview } from './Preview'
 import { demo } from './demo'
 import { native, shared, useLedger, download } from './store'
 import {
@@ -42,8 +44,8 @@ import {
 } from './model'
 import './style.css'
 const example = demo(49, true)
-const nav = ['身价看板', '对局记录', '玩家对比']
-const navIcons = [ChartNoAxesCombined, History, UsersRound]
+const nav = ['身价看板', '对局记录', '玩家对比', '开局前瞻']
+const navIcons = [ChartNoAxesCombined, History, UsersRound, Radio]
 type Show = (g: Game) => void
 type Pick = (name: string) => void
 type Modal = 'sync' | 'help' | 'players' | Game | null
@@ -448,6 +450,20 @@ function App() {
   const ledger = useLedger()
   const { games, sample, status } = ledger
   const [tab, go] = useState(0)
+  const announced = useRef('')
+  const [auto, setAuto] = useState(() => {
+    try {
+      return localStorage.getItem('rift-open-on-start') !== 'off'
+    } catch {
+      return true
+    }
+  })
+  const toggleAuto = () => {
+    setAuto(!auto)
+    try {
+      localStorage.setItem('rift-open-on-start', auto ? 'off' : 'on')
+    } catch {}
+  }
   const [name, setName] = useState('')
   const [mode, filter] = useState<Mode>('all')
   const [size, setSize] = useState(0)
@@ -481,8 +497,17 @@ function App() {
     setName('')
     filter('all')
     setSize(0)
-    go(0)
+    go((current) => (current === 3 ? 3 : 0))
   }, [sample])
+  useEffect(() => {
+    const id = status.opening?.id
+    if (!id || announced.current === id || modal) return
+    announced.current = id
+    if (!auto) return
+    ledger.setSample(false)
+    go(3)
+    window.scrollTo({ top: 0 })
+  }, [status.opening, modal, auto, ledger.setSample])
   return (
     <>
       <header>
@@ -492,9 +517,19 @@ function App() {
             {nav.map((l, i) => {
               const Svg = navIcons[i]
               return (
-                <button key={l} aria-pressed={i === tab} onClick={() => go(i)}>
+                <button
+                  key={l}
+                  aria-pressed={i === tab}
+                  onClick={() => {
+                    if (i === 3 && status.opening) ledger.setSample(false)
+                    go(i)
+                  }}
+                >
                   <Svg size={18} />
                   {l}
+                  {i === 3 && status.opening && (
+                    <i className="on-air" aria-label="对局进行中" />
+                  )}
                 </button>
               )
             })}
@@ -534,132 +569,145 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <div className="filters">
-          <div className="modes">
-            {(Object.keys(modes) as Mode[]).map((k) => (
-              <button
-                key={k}
-                aria-pressed={mode === k}
-                onClick={() => filter(k)}
-              >
-                {modes[k]}
-              </button>
-            ))}
-          </div>
-          {sizes.length > 0 && (
-            <label className="size-picker">
-              <UsersRound size={15} />
-              <select
-                aria-label="按对局人数筛选"
-                value={selectedSize}
-                onChange={(e) => setSize(Number(e.target.value))}
-              >
-                <option value="0">全部人数</option>
-                {sizes.map((n) => (
-                  <option key={n} value={n}>
-                    {formatSize(n)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} />
-            </label>
-          )}
-          {pending.length > 0 ? (
-            <button className="link gold" onClick={() => set('sync')}>
-              {pending.length} 局待确认 <ChevronRight size={14} />
-            </button>
-          ) : (
-            <div className="summary">
-              <Database size={14} /> {filtered.filter((g) => !g.pending).length}{' '}
-              局对战 <i /> {profiles.length} 位玩家
-            </div>
-          )}
-        </div>
-        {native && sample && !games.length && !status.error && (
-          <button className="connection" onClick={() => set('sync')}>
-            当前为演示数据　·　{status.history}
-            <ChevronRight size={16} />
-          </button>
-        )}
-        {native && status.error && (
-          <p role="alert" className="notice">
-            {status.error}
-          </p>
-        )}
-        {tab === 1 && filtered.length > 0 ? (
-          <Games all={filtered} show={set} />
-        ) : !s ? (
-          <section className="panel empty">
-            <Database />
-            <h2>
-              {data.length && !filtered.length
-                ? '没有符合筛选条件的对局'
-                : '还没有可计分的战绩'}
-            </h2>
-            {data.length && !filtered.length ? (
-              <button
-                className="primary"
-                onClick={() => {
-                  filter('all')
-                  setSize(0)
-                }}
-              >
-                查看全部对局
-              </button>
-            ) : (
-              <>
-                <p>
-                  {native
-                    ? status.history
-                    : '可导入朋友分享的战绩文件，或在 Windows 电脑上运行 RiftIndex.exe 自动同步。'}
-                </p>
-                <button className="primary" onClick={() => set('sync')}>
-                  同步战绩 <ArrowRight size={16} />
-                </button>
-              </>
-            )}
-          </section>
-        ) : tab === 0 ? (
+        {tab === 3 ? (
+          <Preview
+            ledger={ledger}
+            example={example}
+            auto={auto}
+            toggleAuto={toggleAuto}
+            sync={() => set('sync')}
+          />
+        ) : (
           <>
-            <div
-              className={
-                'layout' +
-                (profiles.length <= 4
-                  ? ' small-list'
-                  : profiles.length <= 7
-                    ? ' mid-list'
-                    : '')
-              }
-            >
-              <div className="main-column">
-                <Hero
-                  s={s}
-                  n={profiles.indexOf(s) + 1}
-                  open={() => set('players')}
-                  info={info}
-                />
-                <KChart s={s} info={info} detail={(b) => set(b.game)} />
+            <div className="filters">
+              <div className="modes">
+                {(Object.keys(modes) as Mode[]).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={mode === k}
+                    onClick={() => filter(k)}
+                  >
+                    {modes[k]}
+                  </button>
+                ))}
               </div>
-              <Board
-                key={mode + selectedSize}
-                list={profiles}
-                current={s.name}
+              {sizes.length > 0 && (
+                <label className="size-picker">
+                  <UsersRound size={15} />
+                  <select
+                    aria-label="按对局人数筛选"
+                    value={selectedSize}
+                    onChange={(e) => setSize(Number(e.target.value))}
+                  >
+                    <option value="0">全部人数</option>
+                    {sizes.map((n) => (
+                      <option key={n} value={n}>
+                        {formatSize(n)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} />
+                </label>
+              )}
+              {pending.length > 0 ? (
+                <button className="link gold" onClick={() => set('sync')}>
+                  {pending.length} 局待确认 <ChevronRight size={14} />
+                </button>
+              ) : (
+                <div className="summary">
+                  <Database size={14} />{' '}
+                  {filtered.filter((g) => !g.pending).length} 局对战 <i />{' '}
+                  {profiles.length} 位玩家
+                </div>
+              )}
+            </div>
+            {native && sample && !games.length && !status.error && (
+              <button className="connection" onClick={() => set('sync')}>
+                当前为演示数据　·　{status.history}
+                <ChevronRight size={16} />
+              </button>
+            )}
+            {native && status.error && (
+              <p role="alert" className="notice">
+                {status.error}
+              </p>
+            )}
+            {tab === 1 && filtered.length > 0 ? (
+              <Games all={filtered} show={set} />
+            ) : !s ? (
+              <section className="panel empty">
+                <Database />
+                <h2>
+                  {data.length && !filtered.length
+                    ? '没有符合筛选条件的对局'
+                    : '还没有可计分的战绩'}
+                </h2>
+                {data.length && !filtered.length ? (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      filter('all')
+                      setSize(0)
+                    }}
+                  >
+                    查看全部对局
+                  </button>
+                ) : (
+                  <>
+                    <p>
+                      {native
+                        ? status.history
+                        : '可导入朋友分享的战绩文件，或在 Windows 电脑上运行 RiftIndex.exe 自动同步。'}
+                    </p>
+                    <button className="primary" onClick={() => set('sync')}>
+                      同步战绩 <ArrowRight size={16} />
+                    </button>
+                  </>
+                )}
+              </section>
+            ) : tab === 0 ? (
+              <>
+                <div
+                  className={
+                    'layout' +
+                    (profiles.length <= 4
+                      ? ' small-list'
+                      : profiles.length <= 7
+                        ? ' mid-list'
+                        : '')
+                  }
+                >
+                  <div className="main-column">
+                    <Hero
+                      s={s}
+                      n={profiles.indexOf(s) + 1}
+                      open={() => set('players')}
+                      info={info}
+                    />
+                    <KChart s={s} info={info} detail={(b) => set(b.game)} />
+                  </div>
+                  <Board
+                    key={mode + selectedSize}
+                    list={profiles}
+                    current={s.name}
+                    pick={pick}
+                  />
+                </div>
+                <Recent s={s} show={set} more={() => go(1)} />
+              </>
+            ) : (
+              <Compare
+                key={
+                  mode +
+                  selectedSize +
+                  sample +
+                  profiles.map((p) => p.name).join('|')
+                }
+                profiles={profiles}
                 pick={pick}
               />
-            </div>
-            <Recent s={s} show={set} more={() => go(1)} />
+            )}
           </>
-        ) : (
-          <Compare
-            key={
-              mode +
-              selectedSize +
-              sample +
-              profiles.map((p) => p.name).join('|')
-            }
-            profiles={profiles}
-            pick={pick}
-          />
         )}
       </main>
       <footer>

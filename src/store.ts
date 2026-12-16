@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { readBackup, roster, sizeOf, type Game } from './model'
+import type { Opening } from './opening'
 export const native = location.origin === 'http://127.0.0.1:17857'
 const snapshot = document.getElementById('rift-share')
 export const shared = Boolean(snapshot)
@@ -45,6 +46,7 @@ const read = (): Game[] => {
 }
 type Status = {
   version: number
+  opening?: Opening
   history: string
   account: string
   live: string
@@ -97,7 +99,13 @@ export function useLedger() {
         setGames(list)
         version.current = state.version
       }
-      setStatus(state)
+      // The roster changes much less often than the clock. Don't recompute
+      // the whole pre-game history on each update of the live status.
+      setStatus((previous) =>
+        JSON.stringify(previous.opening) === JSON.stringify(state.opening)
+          ? { ...state, opening: previous.opening }
+          : state,
+      )
     } catch {
       setStatus({
         ...initial,

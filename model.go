@@ -232,12 +232,13 @@ func merge(games []Game, g Game) ([]Game, bool) {
 }
 
 type Status struct {
-	Version int64  `json:"version"`
-	Live    string `json:"live"`
-	History string `json:"history"`
-	Busy    bool   `json:"busy"`
-	Account string `json:"account"`
-	Error   string `json:"error"`
+	Version int64    `json:"version"`
+	Opening *Opening `json:"opening,omitempty"`
+	Live    string   `json:"live"`
+	History string   `json:"history"`
+	Busy    bool     `json:"busy"`
+	Account string   `json:"account"`
+	Error   string   `json:"error"`
 }
 type Ledger struct {
 	sync.Mutex

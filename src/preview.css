@@ -1,0 +1,683 @@
+.on-air {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #26d8ab;
+  box-shadow: 0 0 9px #26d8ab88;
+}
+.preview {
+  padding-top: 20px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.preview-tools,
+.auto-switch,
+.match-choice,
+.watch-hint,
+.odds-heading,
+.odds-meta,
+.match-heading,
+.preview-actions,
+.revealed,
+.swap-opponent {
+  display: flex;
+  align-items: center;
+}
+.preview-tools {
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.preview-tools h2 {
+  margin-right: auto;
+  font-size: 20px;
+}
+.live-label,
+.review-label {
+  font-size: 12px;
+  letter-spacing: 0;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #e7bb6415;
+  color: var(--gold);
+  font-weight: 500;
+}
+.live-label {
+  color: var(--down);
+  background: #25d3af15;
+}
+.auto-switch,
+.watch-hint,
+.match-choice,
+.odds-meta,
+.match-heading > span,
+.pair-hint,
+.calculation-note {
+  font-size: 13px;
+  color: var(--sub);
+}
+.auto-switch,
+.watch-hint {
+  gap: 7px;
+}
+.auto-switch {
+  cursor: pointer;
+}
+.auto-switch input {
+  accent-color: var(--gold);
+}
+.watch-hint {
+  font-size: 12px;
+  margin-top: -6px;
+}
+.match-choice {
+  position: relative;
+}
+.match-choice select {
+  appearance: none;
+  padding: 9px 36px;
+  border: var(--border);
+  border-radius: 8px;
+  background: #101721;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.match-choice svg {
+  position: absolute;
+  left: 13px;
+  pointer-events: none;
+}
+.match-choice svg:last-child {
+  left: auto;
+  right: 13px;
+}
+.odds-panel {
+  overflow: hidden;
+  position: relative;
+  background: #0f1623;
+}
+.billboards {
+  display: flex;
+  position: relative;
+}
+.billboard {
+  isolation: isolate;
+  width: 50%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: 175px;
+  background: #132c49;
+}
+.bill-red {
+  background: #44212e;
+  justify-content: end;
+}
+.billboard-image,
+.billboard:after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.billboard-image {
+  background-position: center 30%;
+  background-size: cover;
+  opacity: 0.76;
+}
+.bill-red .billboard-image {
+  transform: scaleX(-1);
+}
+.billboard:after {
+  content: '';
+  background:
+    linear-gradient(
+      90deg,
+      #0e2749fa 0%,
+      #0c2d56d9 22%,
+      #194c8338 54%,
+      #101725 100%
+    ),
+    linear-gradient(0deg, #10172586, transparent 70%);
+}
+.bill-red:after {
+  background:
+    linear-gradient(
+      -90deg,
+      #461f30fa 0%,
+      #4f1c2ad9 22%,
+      #87223438 54%,
+      #101725 100%
+    ),
+    linear-gradient(0deg, #10172586, transparent 70%);
+}
+.odds-heading {
+  position: absolute;
+  inset: 14px 0 auto;
+  justify-content: center;
+  z-index: 1;
+  gap: 14px;
+  color: #c2cede;
+  font-size: 12px;
+}
+.odds-heading span + span {
+  border-left: 1px solid #ffffff35;
+  padding-left: 14px;
+}
+.odds {
+  padding: 14px 7% 0;
+  color: #85c3ff;
+}
+.odds b {
+  display: flex;
+  align-items: baseline;
+  gap: 15px;
+  font-size: 19px;
+  letter-spacing: 1px;
+}
+.odds small {
+  color: #e7eefc;
+  letter-spacing: 0;
+}
+.odds strong {
+  font-size: clamp(56px, 5vw, 76px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.odds strong span {
+  font-size: 0.5em;
+  letter-spacing: 0;
+  margin-left: 4px;
+}
+.bill-red .odds {
+  text-align: right;
+  color: #ff8894;
+}
+.bill-red b {
+  flex-direction: row-reverse;
+}
+.odds-center {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  z-index: 1;
+  color: var(--gold);
+}
+.odds-center span {
+  font-size: 13px;
+  letter-spacing: 3px;
+}
+.odds-center b {
+  display: block;
+  font-size: 44px;
+  font-style: italic;
+  font-family: Georgia, serif;
+  line-height: 1.3;
+  text-shadow: 0 3px 15px #101721;
+}
+.split-meter {
+  display: flex;
+  height: 6px;
+  gap: 4px;
+  transform: skewX(-25deg);
+  margin-inline: -2px;
+}
+.split-meter i:first-child {
+  background: linear-gradient(90deg, #408dfd, #81c5ff);
+}
+.split-meter i:last-child {
+  flex: 1;
+  background: linear-gradient(90deg, #ff8e97, #ec4759);
+}
+.odds-meta {
+  padding: 12px 22px;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.odds-meta button:hover,
+.preview-actions button:hover,
+.swap-opponent:hover {
+  color: var(--gold);
+}
+.odds-help,
+.pair-hint {
+  color: var(--sub);
+  line-height: 1.7;
+  padding: 10px 22px;
+  font-size: 12px;
+  border-top: var(--border);
+}
+.match-board {
+  overflow: hidden;
+}
+.match-heading {
+  gap: 14px;
+  padding: 14px 22px;
+}
+.preview-actions {
+  margin-left: auto;
+  gap: 16px;
+}
+.preview-actions button {
+  font-size: 13px;
+  font-weight: 500;
+  color: #becbdf;
+}
+.preview-actions .copy-brief {
+  background: #f8c57416;
+  color: var(--gold);
+  border: 1px solid #f8c57442;
+  border-radius: 7px;
+  padding: 6px 12px;
+}
+.manual-brief {
+  margin: 0 3%;
+  width: 94%;
+  height: 112px;
+  font: inherit;
+  background: #111824;
+  border: var(--border);
+  padding: 8px;
+}
+.revealed {
+  color: var(--gold);
+  padding: 10px 22px;
+  background: #f3cb8212;
+  gap: 9px;
+}
+.versus-head,
+.duel {
+  display: grid;
+  grid-template-columns: 1fr clamp(90px, 10vw, 144px) 1fr;
+  padding: 0 24px;
+  border-top: var(--border);
+}
+.versus-head {
+  font-size: 12px;
+  text-align: center;
+  background: linear-gradient(90deg, #2978e820, #0b111c77 50%, #ea435720);
+  line-height: 34px;
+  color: var(--sub);
+}
+.versus-head b:first-child {
+  text-align: left;
+  color: #8ac5ff;
+}
+.versus-head b:last-child {
+  text-align: right;
+  color: #ff8391;
+}
+.duel {
+  height: 72px;
+  border-top-color: #ffffff0d;
+}
+.duel:hover {
+  background: #ffffff03;
+}
+.starter {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+.starter.red-side {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.starter .portrait {
+  box-shadow: 0 0 0 1px #528ec9;
+}
+.starter.red-side .portrait {
+  box-shadow: 0 0 0 1px #b65567;
+}
+.starter small,
+.duel small {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.player-title {
+  min-width: 0;
+  flex: 1;
+}
+.player-title b,
+.player-title small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-title b {
+  font-size: 15px;
+}
+.swap-opponent {
+  max-width: 100%;
+  position: relative;
+  justify-content: end;
+  gap: 5px;
+}
+.swap-opponent svg {
+  flex: none;
+  color: #a7b4c9;
+}
+.swap-opponent select {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swap-opponent:focus-within {
+  outline: 1px solid var(--gold);
+}
+.starter-value,
+.form-record,
+.pick-record {
+  text-align: center;
+  width: 19%;
+}
+.starter-value {
+  text-align: right;
+  width: 14%;
+}
+.red-side .starter-value {
+  text-align: left;
+}
+.starter-value b {
+  color: #88c3ff;
+  font-size: 19px;
+}
+.red-side .starter-value b {
+  color: #ff8a98;
+}
+.pick-record b {
+  font-weight: 500;
+  font-size: 13px;
+}
+.form-record > div {
+  display: flex;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.form-record i {
+  width: 10px;
+  height: 13px;
+  border-radius: 2px;
+  background: #313b4b;
+}
+.form-record .won {
+  background: #29cbaa;
+}
+.form-record .lost {
+  background: #e96374;
+}
+.duel-center {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 3px;
+  background: linear-gradient(90deg, transparent, #1e2736aa, transparent);
+}
+.duel-center b {
+  font-size: 15px;
+  word-spacing: 3px;
+}
+.duel-center small {
+  margin: 0;
+}
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.story {
+  padding: 17px 22px;
+}
+.story h3 {
+  font-size: 13px;
+  color: var(--gold);
+}
+.story > b {
+  display: block;
+  font-size: 17px;
+  margin: 7px 0 4px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.story small {
+  font-size: 12px;
+}
+@media (max-width: 1140px) {
+  nav {
+    gap: 16px;
+  }
+  nav button {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .tools {
+    gap: 11px;
+  }
+  .top {
+    gap: 22px;
+  }
+  .starter {
+    gap: 9px;
+  }
+  .starter-value {
+    width: 16%;
+  }
+  .pick-record {
+    width: 21%;
+  }
+}
+@media (max-width: 980px) {
+  .pick-record {
+    display: none;
+  }
+  .form-record {
+    width: 24%;
+  }
+  .starter-value {
+    width: 20%;
+  }
+  .duel,
+  .versus-head {
+    padding: 0 16px;
+  }
+  .story {
+    padding: 14px;
+  }
+}
+@media (max-width: 920px) {
+  nav {
+    gap: 0;
+    justify-content: space-around;
+  }
+  .top {
+    gap: 0;
+  }
+  .tools {
+    margin-left: auto;
+  }
+  .preview-tools {
+    gap: 10px;
+  }
+  .preview-tools h2 {
+    font-size: 17px;
+  }
+  .billboard {
+    min-height: 155px;
+  }
+}
+@media (max-width: 760px) {
+  .form-record {
+    display: none;
+  }
+  .starter-value {
+    width: 28%;
+  }
+  .odds {
+    padding: 18px 6% 0;
+  }
+  .odds b,
+  .bill-red b {
+    display: block;
+    font-size: 15px;
+  }
+  .odds b small {
+    display: block;
+    font-size: 11px;
+  }
+  .odds strong {
+    font-size: 42px;
+  }
+  .odds-center b {
+    font-size: 33px;
+  }
+  .odds-center span {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .odds-heading {
+    font-size: 11px;
+    gap: 8px;
+    inset: 10px 0 auto;
+  }
+  .odds-heading span + span {
+    padding-left: 8px;
+  }
+  .match-heading {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .preview-actions {
+    gap: 10px;
+  }
+  .match-heading h2 {
+    font-size: 15px;
+  }
+  .story-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .odds-meta {
+    font-size: 12px;
+    padding: 11px 14px;
+  }
+  .preview {
+    gap: 12px;
+    padding-top: 14px;
+  }
+  .odds-help,
+  .pair-hint {
+    padding: 10px 14px;
+  }
+  .story > b {
+    font-size: 15px;
+  }
+  .story h3 {
+    display: inline-flex;
+    margin-right: 15px;
+  }
+  .story > b {
+    display: inline;
+    margin: 0;
+  }
+  .story small {
+    display: block;
+    margin-top: 6px;
+  }
+}
+@media (max-width: 570px) {
+  nav button svg {
+    display: none;
+  }
+  nav button {
+    position: relative;
+    white-space: nowrap;
+    gap: 3px;
+  }
+  .match-choice,
+  .match-choice select {
+    width: 100%;
+  }
+  .duel,
+  .versus-head {
+    padding: 0 10px;
+    grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr);
+  }
+  .duel {
+    height: 80px;
+  }
+  .starter {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 4px 7px;
+    align-content: center;
+  }
+  .starter.red-side {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+  .red-side .portrait {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .starter .portrait {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .player-title b {
+    font-size: 13px;
+  }
+  .duel small {
+    font-size: 11px;
+  }
+  .starter-value,
+  .red-side .starter-value {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    width: 100%;
+  }
+  .red-side .starter-value {
+    flex-direction: row-reverse;
+  }
+  .starter-value b {
+    font-size: 14px;
+  }
+  .duel-center b {
+    font-size: 13px;
+    word-spacing: 0;
+  }
+  .preview-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .preview-actions button {
+    font-size: 12px;
+  }
+  .preview-actions .copy-brief {
+    padding: 4px 8px;
+  }
+  .swap-opponent svg {
+    width: 11px;
+  }
+  .watch-hint {
+    align-items: start;
+  }
+  .watch-hint svg {
+    flex: none;
+  }
+}

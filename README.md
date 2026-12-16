@@ -1,12 +1,14 @@
 # 峡谷身价 · Rift Index
 
-用 K 线复盘《英雄联盟》国服好友内战。每次出场画一根 K 线，点开就能看到这一局谁打得好、身价涨跌多少。也可以把几位朋友的走势放在一起看。
+《英雄联盟》国服好友内战看板。开局看双方对位、交手记录和预估胜率，赛后用 K 线复盘。每次出场画一根 K 线，点开就能看到这一局谁打得好、身价涨跌多少。也可以把几位朋友的走势放在一起看。
 
 **[下载 Windows 助手](https://github.com/xzq-xu/rift-index/releases/latest/download/RiftIndex-Windows-x64.zip)** · [离线演示与备份查看器](https://github.com/xzq-xu/rift-index/releases/latest/download/RiftIndex-Offline.html) · [全部版本与校验文件](https://github.com/xzq-xu/rift-index/releases)
 
 ![峡谷身价演示数据，展示玩家身价、单局评分、K 线和好友排名](docs/dashboard.png)
 
 比如演示对局中的老陈，输掉比赛扣 11 点，个人表现加 15 点，最终身价上涨 4 点。[查看这场对局的十人身价拆分](docs/breakdown.png)
+
+想知道这局谁是老对手、谁拿到了本命英雄？[查看开局前瞻演示](docs/opening.png)
 
 一位参赛朋友运行 Windows 助手即可采集双方战绩。只统计双方人数相等的自定义召唤师峡谷和海克斯大乱斗。支持 1v1、2v2、3v3、4v4、5v5。缺席时身价不变。
 
@@ -20,6 +22,17 @@
 4. 从开局前到结算后保持助手运行。游戏结束约半分钟后检查同步状态。若缺少自定义标识或结算事件，相关对局可能进入「待确认」。核对双方名单、最后一次采样的 KDA 和胜方，仅确认你们自己的内战，其他记录可移除。只在游戏中途启动时可能缺少早期采样。未采到胜负且采集结束时游戏时长不足 3 分钟的记录不会自动保存，可在历史中补查。
 5. 点击玩家头像或右侧排行切换视角。点选一根 K 线打开双方详情，在「身价拆分」里查看每个人的涨跌原因。如果有完整的结算指标，还可以在「贡献数据」里比较各项原始数据。按模式和人数筛选后，排行、K 线和潜力分都会按所选对局从头重算。玩家对比可同时看最多 5 人，横轴按个人出场序号对齐。
 6. 退出时关闭控制台或按 Ctrl+C。只关闭浏览器仍会在后台采集。下次开黑再次运行程序即可。
+
+## 开局前瞻
+
+开打前保留 Windows 助手和本机看板。进入游戏后，助手会等客户端确认自定义模式，并连续两次读到一致的双方名单。确认后，已打开的看板会自动切到「开局前瞻」。同一页面内每局只切一次，可以取消勾选「开局自动切换」。选人阶段不会触发，也不会把浏览器强制切到前台。若客户端未确认自定义，助手会等待，不会展示未经确认的对局。
+
+- **看对位**　峡谷里，双方都有且各自只有一人被标记为同一分路时，按该分路对位。其余玩家及海克斯大乱斗双方按身价从高到低对照。点红方玩家名即可交换对位。换位只改变对照和交手记录，不影响胜率。
+- **看手感**　可查看身价、近五局胜负、本英雄战绩和连胜。历史交锋统计两人分属敌对队伍时各自的胜场，蓝方玩家在左，红方玩家在右，不限当时的分路。点击「复制前瞻」后可自行分享给同意参与的好友。助手不会自动发消息。
+- **估胜率**　仅用本机记录中在本局开打前已结算的同模式内战，按原有人数系数重算身价。新人按 1,000 起算。蓝方基础胜率 = 1 ÷ (1 + 10 ^ ((红方平均身价 − 蓝方平均身价) ÷ 400))。每人的样本比例为已打局数除以 5，最高 100%。取两队平均样本比例中较低的一方，用它乘以基础胜率与 50% 的差值，再加回 50%。任一队全无历史时显示五五开。英雄选择、当局比分和结果都不参与估算。该估算仅供好友娱乐，未做实战准确率校准。
+- **回看旧局**　没有正在进行的内战时，可在「开局前瞻」选择往期对局，先猜胜负再点「揭晓赛果」。不会使用本局及之后的成绩。旧战绩不含分路，默认按身价对照。离线 HTML 和分享快照也能回看，实时识别需要 Windows 助手。
+
+从 v0.1.1 升级请先退出旧助手，再解压并启动新版。同一 Windows 用户的历史数据自动沿用，评分规则不变。
 
 ## 第一次使用时补入历史内战
 
@@ -84,7 +97,7 @@ npm test
 go test ./...
 go vet ./...
 npx playwright install chromium
-npx playwright test tests/web.spec.ts tests/history.spec.ts
+npx playwright test tests/web.spec.ts tests/history.spec.ts tests/opening.spec.ts
 ```
 
 在 Windows、macOS 或 Linux 运行 `npm run package:win`，会重新构建单文件网页、Windows x64 程序和压缩包，在 `release/` 下生成发布文件及校验值。
@@ -93,11 +106,11 @@ npx playwright test tests/web.spec.ts tests/history.spec.ts
 
 ## 发布版本
 
-推送版本标签后，[Release 工作流](.github/workflows/release.yml) 会自动构建、测试和校验，通过后发布到 [GitHub Releases](https://github.com/xzq-xu/rift-index/releases)。普通分支推送不会触发发布。下面以新版本 `v0.1.2` 为例。
+推送版本标签后，[Release 工作流](.github/workflows/release.yml) 会自动构建、测试和校验，通过后发布到 [GitHub Releases](https://github.com/xzq-xu/rift-index/releases)。普通分支推送不会触发发布。下面以新版本 `v0.2.1` 为例。
 
 ```sh
-git tag -a v0.1.2 -m "Rift Index v0.1.2"
-git push origin v0.1.2
+git tag -a v0.2.1 -m "Rift Index v0.2.1"
+git push origin v0.2.1
 ```
 
 `v0.1.1-rc.1`、`v0.1.1-alpha.1` 和 `v0.1.1-beta.1` 会标记为预发布。每个版本提供 Windows ZIP、离线 HTML 和 `SHA256SUMS.txt`。在 Windows PowerShell 中运行 `Get-FileHash .\RiftIndex-Windows-x64.zip -Algorithm SHA256`，将结果与同版校验文件中的对应值比较。
