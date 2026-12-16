@@ -1396,8 +1396,8 @@ summary {
     font-size: 12px;
     grid-template-columns: 1.5fr 1fr 0.45fr 0.45fr;
   }
-  .detail-row > :nth-child(4),
-  .detail-row > :nth-child(5) {
+  .result-table .detail-row > :nth-child(4),
+  .result-table .detail-row > :nth-child(5) {
     display: none;
   }
   .detail-row .portrait {
@@ -1628,10 +1628,10 @@ summary {
   .detail-row {
     grid-template-columns: 1.4fr 1.15fr 0.45fr 0.45fr;
   }
-  .detail-row.labels > span:nth-child(2) {
+  .result-table .detail-row.labels > span:nth-child(2) {
     font-size: 0;
   }
-  .detail-row.labels > span:nth-child(2):after {
+  .result-table .detail-row.labels > span:nth-child(2):after {
     font-size: 11px;
     content: 'K / D / A';
   }
@@ -1954,6 +1954,56 @@ dialog:has(.batch) {
 }
 .match-meta span {
   white-space: nowrap;
+}
+.tabs.detail-tabs {
+  width: fit-content;
+  margin: 14px 0 0;
+}
+.detail-tabs button {
+  padding-inline: 18px;
+  font-size: 13px;
+}
+.calculation-note {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--sub);
+  margin: 10px 0 0;
+}
+.breakdown-table .detail-row {
+  grid-template-columns: minmax(0, 2fr) 0.72fr 1fr 1fr 0.86fr 0.6fr;
+}
+.breakdown-table .detail-row small {
+  color: var(--muted);
+}
+.raw-table {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.raw-table .detail-row {
+  grid-template-columns: minmax(115px, 1.8fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(62px, 1fr);
+}
+.raw-table .detail-row > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--card);
+}
+@media (max-width: 700px) {
+  .tabs.detail-tabs {
+    width: 100%;
+  }
+  .tabs.detail-tabs button {
+    padding-inline: 2px;
+    flex: 1;
+    font-size: 12px;
+  }
+  .breakdown-table .detail-row {
+    grid-template-columns: minmax(0, 1fr) 32px 50px 50px 32px;
+  }
+  .breakdown-table .detail-row > :nth-child(5) {
+    display: none;
+  }
 }
 @media (min-width: 921px) {
   .small-list .main-column,

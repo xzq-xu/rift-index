@@ -467,7 +467,7 @@ export function KChart({
               </b>
             </div>
             <div>
-              胜负分 / 表现分
+              胜负 / 个人合计
               <b>
                 {sign(highlight.team)} / {sign(highlight.perf)}
               </b>

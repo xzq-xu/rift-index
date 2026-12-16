@@ -123,3 +123,79 @@ test('responsive sizes', async ({ page }) => {
     }
   }
 })
+
+test('player breakdown reconciles with all ten price changes, including a strong loss', async ({
+  page,
+}) => {
+  await page.goto(url)
+  await page.locator('.rec').first().click()
+  const rows = page.locator('button.detail-row')
+  await expect(rows).toHaveCount(10)
+  const movements = await rows.locator('b:last-child').allTextContents()
+  await page.getByRole('button', { name: '身价拆分' }).click()
+  const amounts = await rows.evaluateAll((rs) =>
+    rs.map((row) =>
+      Array.from(row.children)
+        .slice(1)
+        .map((el) => Number(el.firstChild?.textContent)),
+    ),
+  )
+  expect(amounts.some(([team, , , , delta]) => team < 0 && delta > 0)).toBe(
+    true,
+  )
+  for (const [i, [team, combat, extra, personal, delta]] of amounts.entries()) {
+    expect(combat + extra).toBe(personal)
+    expect(personal + team).toBe(delta)
+    expect(delta).toBe(Number(movements[i]))
+  }
+  for (const width of [1440, 700, 375, 320]) {
+    await page.setViewportSize({ width, height: 830 })
+    for (const name of ['贡献数据', '战绩总览', '身价拆分']) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await expect(rows).toHaveCount(10)
+      expect(
+        await page
+          .locator('dialog')
+          .evaluate((d) => d.scrollWidth - d.clientWidth),
+      ).toBe(0)
+      if (name === '贡献数据')
+        await expect(page.locator('.raw-table')).toContainText('视野得分')
+    }
+  }
+})
+
+test('old backup is repriced and can be supplemented without duplicates', async ({
+  page,
+}) => {
+  const g = demo(49, true)[0]
+  const game = { ...g, id: 'supplement', source: 'sgp' }
+  const old = {
+    ...game,
+    players: game.players.map((p) => ({ ...p, metrics: undefined })),
+  }
+  const load = async (value: unknown, count: number) => {
+    await page.getByText('同步战绩', { exact: true }).click()
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'old.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify([value])),
+    })
+    await expect(page.locator('.notice')).toContainText('更新 ' + count + ' 局')
+    await page.getByTitle('关闭').click()
+    await expect(page.locator('.summary')).toContainText('1 局对战')
+  }
+  await page.goto(url)
+  await load(old, 1)
+  await page.locator('.rec').first().click()
+  await page.getByText('身价拆分', { exact: true }).click()
+  await expect(page.locator('.calculation-note')).toContainText('只有 KDA')
+  await expect(page.getByText('贡献数据', { exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await load(game, 1)
+  await load(game, 0)
+  await load(old, 0)
+  await page.reload()
+  await page.locator('.rec').first().click()
+  await page.getByText('贡献数据', { exact: true }).click()
+  await expect(page.locator('.raw-table')).toContainText('英雄伤害')
+})

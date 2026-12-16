@@ -1,9 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
-import { readBackup, type Game } from './model'
+import { readBackup, roster, sizeOf, type Game } from './model'
 export const native = location.origin === 'http://127.0.0.1:17857'
 const snapshot = document.getElementById('rift-share')
 export const shared = Boolean(snapshot)
 const key = 'rift-index-games-1'
+
+// Match by team and identity, keeping the old row order for sampled frames.
+function supplement(old: Game, incoming: Game): Game {
+  if (
+    old.pending ||
+    incoming.pending ||
+    old.mode !== incoming.mode ||
+    old.winner !== incoming.winner ||
+    sizeOf(old) !== sizeOf(incoming)
+  )
+    return old
+  const players = old.players.slice()
+  let changed = false
+  for (const [i, p] of old.players.entries()) {
+    const q = roster(incoming, i < sizeOf(old) ? 1 : 2).find(
+      (q) => q.name === p.name,
+    )
+    if (!q || p.hero !== q.hero || p.k !== q.k || p.d !== q.d || p.a !== q.a)
+      return old
+    if (
+      q.metrics &&
+      Object.keys(q.metrics).some((k) => !Object.hasOwn(p.metrics ?? {}, k))
+    ) {
+      players[i] = { ...p, metrics: { ...q.metrics, ...p.metrics } }
+      changed = true
+    }
+  }
+  return changed ? { ...old, players } : old
+}
 const read = (): Game[] => {
   if (native) return []
   try {
@@ -93,14 +122,18 @@ export function useLedger() {
       return count as number
     }
     let next = games
+    const updated = new Set<string>()
     if (action === 'import') {
-      const ids = new Set(games.map((g) => g.id))
-      const added = body.games!.filter((g) => {
-        if (ids.has(g.id)) return false
-        ids.add(g.id)
-        return true
-      })
-      next = games.concat(added).sort((a, b) => a.time - b.time)
+      const byId = new Map(games.map((g) => [g.id, g]))
+      for (const g of body.games!) {
+        const current = byId.get(g.id)
+        const result = current ? supplement(current, g) : g
+        if (result !== current) {
+          updated.add(g.id)
+          byId.set(g.id, result)
+        }
+      }
+      next = [...byId.values()].sort((a, b) => a.time - b.time)
     } else if (action === 'remove') next = games.filter((g) => g.id !== body.id)
     else if (action === 'confirm')
       next = games.map((g) =>
@@ -117,7 +150,7 @@ export function useLedger() {
     }
     setGames(next)
     setSample(false)
-    return next.length - games.length
+    return action === 'import' ? updated.size : next.length - games.length
   }
   return { games, sample, setSample, status, act }
 }

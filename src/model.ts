@@ -4,12 +4,25 @@ export const modes = {
   hex: '海克斯大乱斗',
 }
 export type Mode = keyof typeof modes
+// Stabilizers keep a single ward, hit or short CC from dominating a short game.
+export const metrics = {
+  damage: { label: '英雄伤害', floor: 3000 },
+  mitigation: { label: '伤害减免', floor: 3000 },
+  control: { label: '控制秒数', floor: 5 },
+  objectives: { label: '目标伤害', floor: 1000 },
+  vision: { label: '视野得分', floor: 5 },
+  healing: { label: '队友治疗', floor: 1500 },
+  shielding: { label: '队友护盾', floor: 1500 },
+}
+export type Metric = keyof typeof metrics
+export const scoring = { elo: 26, result: 8, extra: 6, maxPerf: 30, lead: 11 }
 export type Player = {
   name: string
   hero: string
   k: number
   d: number
   a: number
+  metrics?: Partial<Record<Metric, number>>
 }
 export type Game = {
   id: string
@@ -33,6 +46,9 @@ export type Bar = {
   low: number
   score: number
   perf: number
+  combat: number
+  extra: number
+  specialty?: Metric
   team: number
   kp: number
   ma5?: number
@@ -110,10 +126,45 @@ export function personal(frame: number[][], i: number) {
     cap(
       (32 * (k + a - involved)) / (involved + 3) +
         (22 * (deaths - d)) / (deaths + 3),
-      30,
+      scoring.maxPerf,
     ),
   )
 }
+// Require the same information for everyone. Missing stats are not zeroes.
+export const comparableMetrics = (game: Game) =>
+  (Object.keys(metrics) as Metric[]).filter(
+    (k) =>
+      (k !== 'vision' || game.mode === 'rift') &&
+      game.players.every((p) => p.metrics?.[k] != null) &&
+      game.players.some((p) => p.metrics![k]! > 0),
+  )
+
+// Reward the strongest area of contribution, rather than stacking related
+// damage, objective, and support stats. Center the adjustment within a team.
+export function contributions(game: Game) {
+  const keys = comparableMetrics(game)
+  const groups =
+    sizeOf(game) === 1 ? [game.players] : [roster(game, 1), roster(game, 2)]
+  return groups.flatMap((group) => {
+    const strengths = group.map((): { value: number; specialty?: Metric } => ({
+      value: 0,
+    }))
+    for (const k of keys) {
+      const values = group.map((p) => p.metrics![k]!)
+      const avg = mean(values)
+      values.forEach((v, i) => {
+        const value = Math.min(1, (v - avg) / (avg + metrics[k].floor))
+        if (value > strengths[i].value) strengths[i] = { value, specialty: k }
+      })
+    }
+    const center = mean(strengths.map((s) => s.value))
+    return strengths.map(({ value, specialty }) => ({
+      adjustment: scaled(value - center, scoring.extra),
+      specialty,
+    }))
+  })
+}
+
 export function rank(games: Game[], mode: Mode = 'all') {
   const map = new Map<string, Profile>()
   const picks = new Map<string, Map<string, number>>()
@@ -147,8 +198,9 @@ export function rank(games: Game[], mode: Mode = 'all') {
           ((mean(players.slice(n).map((x) => x.value)) -
             mean(players.slice(0, n).map((x) => x.value))) /
             400))
-    const blue = Math.round(32 * ((game.winner === 1 ? 1 : 0) - expected))
+    const blue = scaled((game.winner === 1 ? 1 : 0) - expected, scoring.elo)
     const frame = game.players.map((p) => [p.k, p.d, p.a])
+    const extras = contributions(game)
     const estimates = (game.frames || []).map((f) => {
       const killDiff = f
         .slice(0, n)
@@ -156,7 +208,7 @@ export function rank(games: Game[], mode: Mode = 'all') {
       return {
         f,
         lead: Math.round(
-          14 * Math.tanh(killDiff / (game.mode === 'rift' ? 7 : 14)),
+          scoring.lead * Math.tanh(killDiff / (game.mode === 'rift' ? 7 : 14)),
         ),
       }
     })
@@ -165,14 +217,18 @@ export function rank(games: Game[], mode: Mode = 'all') {
         open = s.value,
         win = game.winner === (i < n ? 1 : 2)
       const baseTeam = i < n ? blue : -blue
-      const basePerf = personal(frame, i)
+      const kda = personal(frame, i)
+      const basePerf = cap(kda + extras[i].adjustment, scoring.maxPerf)
       const delta = scaled(baseTeam + basePerf, factor)
-      const team = scaled(baseTeam, factor),
-        perf = delta - team
       const close = Math.max(1, open + delta)
+      // Apply rounding and the lower bound cumulatively so the breakdown
+      // always adds up to the exact movement of the candlestick.
+      const team = Math.max(1 - open, scaled(baseTeam, factor))
+      const combat = Math.max(1 - open, scaled(baseTeam + kda, factor)) - team
+      const perf = close - open - team
       const rawScore = Math.max(
         0,
-        Math.min(100, 65 + basePerf + (win ? 10 : -10)),
+        Math.min(100, 65 + basePerf + (win ? scoring.result : -scoring.result)),
       )
       const score = 65 + scaled(rawScore - 65, factor)
       const partials = estimates.map(
@@ -204,6 +260,9 @@ export function rank(games: Game[], mode: Mode = 'all') {
         low,
         score,
         perf,
+        combat,
+        extra: perf - combat,
+        specialty: extras[i].specialty,
         team,
         kp,
         ma5: avg(5),
@@ -257,6 +316,13 @@ export function validate(x: unknown): x is Game[] {
             p &&
             str(p.name, 128) &&
             str(p.hero, 100) &&
+            (p.metrics === undefined ||
+              (!!p.metrics &&
+                typeof p.metrics === 'object' &&
+                !Array.isArray(p.metrics) &&
+                Object.entries(p.metrics).every(
+                  ([k, v]) => Object.hasOwn(metrics, k) && num(v, 100000000),
+                ))) &&
             [p.k, p.d, p.a].every((n) => num(n, 999)),
         ) &&
         new Set(g.players.map((p) => p.name)).size === g.players.length &&

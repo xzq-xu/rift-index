@@ -48,6 +48,7 @@ type regionGame struct {
 	match
 	Participants []struct {
 		identity
+		postGameStats
 		ParticipantID, ChampionID, TeamID int
 		Kills, Deaths, Assists            *int
 		Win                               *bool
@@ -68,7 +69,8 @@ func (g regionGame) convert() match {
 		}
 		m.ParticipantIdentities = append(m.ParticipantIdentities, matchIdentity{p.ParticipantID, p.identity})
 		m.Participants = append(m.Participants, matchPlayer{p.ParticipantID, p.ChampionID, p.TeamID, stats{
-			Kills: *p.Kills, Deaths: *p.Deaths, Assists: *p.Assists, Win: *p.Win,
+			postGameStats: p.postGameStats,
+			Kills:         *p.Kills, Deaths: *p.Deaths, Assists: *p.Assists, Win: *p.Win,
 			GameEndedInEarlySurrender: p.GameEndedInEarlySurrender,
 		}})
 	}
@@ -185,7 +187,7 @@ type report struct {
 type scanner struct {
 	report
 	me       identity
-	known    map[string]bool
+	known    map[string]Game
 	seen     map[string]bool
 	client   reader
 	progress func(report)
@@ -193,15 +195,17 @@ type scanner struct {
 }
 
 func (l *Ledger) newScanner(client reader, me identity, progress func(report)) *scanner {
-	s := &scanner{me: me, client: client, seen: map[string]bool{}, known: map[string]bool{}, progress: progress}
+	s := &scanner{me: me, client: client, seen: map[string]bool{}, known: map[string]Game{}, progress: progress}
 	s.Account = me.name()
 	l.Lock()
 	for id := range l.excluded {
-		s.known[id] = true
+		s.known[id] = Game{}
 	}
 	for _, g := range l.games {
 		if trackedMode(g.Mode) && g.historical() && !g.Pending {
-			s.known[g.ID] = true
+			if _, excluded := l.excluded[g.ID]; !excluded {
+				s.known[g.ID] = g
+			}
 		}
 	}
 	l.Unlock()
@@ -226,7 +230,8 @@ func (s *scanner) add(m match, src string) {
 		s.Skipped++
 		return
 	}
-	if s.known[m.id()] {
+	old, known := s.known[m.id()]
+	if known && old.ID == "" {
 		s.Known++
 		return
 	}
@@ -240,6 +245,12 @@ func (s *scanner) add(m match, src string) {
 		return
 	}
 	g.Source = src
+	if known {
+		if _, changed := enrich(old, g); !changed {
+			s.Known++
+			return
+		}
+	}
 	s.Games = append(s.Games, g)
 }
 func (s *scanner) update(msg string) {

@@ -113,7 +113,33 @@ export function demo(seed = 101, mixed = false): Game[] {
     return {
       id: 'demo-' + n,
       blueSize: size,
-      players,
+      // Independent synthetic post-game stats keep the original KDA, teams
+      // and match order reproducible when demonstrating the new calculation.
+      players: !mixed
+        ? players
+        : players.map((p, i) => {
+            const role = (order[i] + n) % 5
+            const strength = power[i]
+            return {
+              ...p,
+              metrics: {
+                damage: Math.round((4200 + p.k * 1850 + p.a * 530) * strength),
+                mitigation: Math.round(
+                  (role === 1 ? 26000 : 9500) * strength + p.d * 900,
+                ),
+                control: Math.round(
+                  (role === 4 ? 25 : 8) * strength + p.a * 0.6,
+                ),
+                objectives: Math.round(
+                  (role === 2 ? 6000 : 1800) * strength + p.k * 220,
+                ),
+                vision:
+                  mode === 'rift'
+                    ? Math.round((role === 4 ? 42 : 16) * strength)
+                    : 0,
+              },
+            }
+          }),
       mode,
       frames,
       duration: (mode === 'hex' ? 850 : 1490) + Math.floor(random() * 700),

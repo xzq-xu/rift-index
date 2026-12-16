@@ -137,7 +137,30 @@ func (p identity) name() string {
 	return p.DisplayName
 }
 
+// A missing post-game field and a reported zero carry different meanings.
+type postGameStats struct {
+	TotalDamageDealtToChampions, DamageSelfMitigated      *int
+	TimeCCingOthers, DamageDealtToObjectives, VisionScore *int
+	TotalHealsOnTeammates, TotalDamageShieldedOnTeammates *int
+}
+
+func (s postGameStats) metrics() map[string]int {
+	result := map[string]int{}
+	for k, v := range map[string]*int{
+		"damage": s.TotalDamageDealtToChampions, "mitigation": s.DamageSelfMitigated,
+		"control": s.TimeCCingOthers, "objectives": s.DamageDealtToObjectives,
+		"vision": s.VisionScore, "healing": s.TotalHealsOnTeammates,
+		"shielding": s.TotalDamageShieldedOnTeammates,
+	} {
+		if v != nil && *v >= 0 && *v <= 100000000 {
+			result[k] = *v
+		}
+	}
+	return result
+}
+
 type stats struct {
+	postGameStats
 	Kills, Deaths, Assists    int
 	Win                       bool
 	GameEndedInEarlySurrender bool
@@ -220,7 +243,7 @@ func (m match) game() (Game, bool) {
 			if id >= 60000 {
 				id -= 60000
 			}
-			g.Players = append(g.Players, Player{names[p.ParticipantID], hero(strconv.Itoa(id)), p.Stats.Kills, p.Stats.Deaths, p.Stats.Assists})
+			g.Players = append(g.Players, Player{Name: names[p.ParticipantID], Hero: hero(strconv.Itoa(id)), K: p.Stats.Kills, D: p.Stats.Deaths, A: p.Stats.Assists, Metrics: p.Stats.metrics()})
 		}
 		if len(g.Players) != team*size {
 			return Game{}, false
@@ -241,7 +264,7 @@ func loadHistory(c reader, l *Ledger) string {
 		known[id] = true
 	}
 	for _, g := range l.games {
-		if trackedMode(g.Mode) && g.historical() && !g.Pending {
+		if trackedMode(g.Mode) && g.historical() && !g.Pending && g.hasMetrics() {
 			known[g.ID] = true
 		}
 	}

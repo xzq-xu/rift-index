@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -12,11 +14,24 @@ import (
 )
 
 type Player struct {
-	Name string `json:"name"`
-	Hero string `json:"hero"`
-	K    int    `json:"k"`
-	D    int    `json:"d"`
-	A    int    `json:"a"`
+	Name    string         `json:"name"`
+	Hero    string         `json:"hero"`
+	K       int            `json:"k"`
+	D       int            `json:"d"`
+	A       int            `json:"a"`
+	Metrics map[string]int `json:"metrics,omitempty"`
+}
+
+// Only these individual post-game statistics belong in the saved ledger.
+var metricNames = []string{"damage", "mitigation", "control", "objectives", "vision", "healing", "shielding"}
+
+func (g Game) hasMetrics() bool {
+	for _, p := range g.Players {
+		if len(p.Metrics) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // Players and every frame list blue players first, then red players.
@@ -64,6 +79,11 @@ func (g Game) validRecord() bool {
 			return false
 		}
 		names[p.Name] = true
+		for key, value := range p.Metrics {
+			if !slices.Contains(metricNames, key) || value < 0 || value > 100000000 {
+				return false
+			}
+		}
 	}
 	for _, frame := range g.Frames {
 		if len(frame) != len(g.Players) {
@@ -121,6 +141,46 @@ func align(a, b Game) []int {
 	}
 	return order
 }
+
+// Fill missing fields from a newer export or a second history provider.
+// Never rewrite KDA, player order, or sampled frames for an existing result.
+func enrich(old, next Game) (Game, bool) {
+	if old.ID != next.ID || old.Mode != next.Mode || old.Winner != next.Winner || old.Pending || next.Pending || !next.hasMetrics() {
+		return old, false
+	}
+	order := align(old, next)
+	if order == nil {
+		return old, false
+	}
+	players := slices.Clone(old.Players)
+	changed := false
+	for i, j := range order {
+		a, b := old.Players[i], next.Players[j]
+		if a.Hero != b.Hero || a.K != b.K || a.D != b.D || a.A != b.A {
+			return old, false
+		}
+		var updated map[string]int
+		for key, v := range b.Metrics {
+			if _, ok := a.Metrics[key]; ok {
+				continue
+			}
+			if updated == nil {
+				updated = map[string]int{}
+				maps.Copy(updated, a.Metrics)
+			}
+			updated[key] = v
+		}
+		if updated != nil {
+			players[i].Metrics = updated
+			changed = true
+		}
+	}
+	if changed {
+		old.Players = players
+	}
+	return old, changed
+}
+
 func merge(games []Game, g Game) ([]Game, bool) {
 	for i, old := range games {
 		same := sameID(old, g)
@@ -144,11 +204,17 @@ func merge(games []Game, g Game) ([]Game, bool) {
 		// a better sampling series even if the history arrived first.
 		preferNew := old.Pending && !g.Pending || old.Pending == g.Pending && !old.historical() && g.historical()
 		if !preferNew {
+			enriched, changed := enrich(old, g)
 			if order == nil || len(g.Frames) <= len(old.Frames) {
-				return games, false
+				if changed {
+					games[i] = enriched
+				}
+				return games, changed
 			}
-			g, old = old, g
+			g, old = enriched, g
 			order = align(g, old)
+		} else {
+			g, _ = enrich(g, old)
 		}
 		if order != nil && len(old.Frames) > len(g.Frames) {
 			g.Frames = make([]Frame, len(old.Frames))

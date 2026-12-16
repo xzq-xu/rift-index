@@ -9,6 +9,10 @@ import {
   sizesOf,
   readBackup,
   roster,
+  comparableMetrics,
+  contributions,
+  type Game,
+  type Metric,
 } from '../src/model.ts'
 import { demo } from '../src/demo.ts'
 test('chronology, OHLC, range, and isolated mode rankings', () => {
@@ -67,11 +71,11 @@ test('invalid input rejected', () => {
 test('equal teams scale gains and losses symmetrically around 65', () => {
   const [game] = demo()
   for (const [n, factor, move, points] of [
-    [1, 0.45, 7, 5],
-    [2, 0.63, 10, 6],
-    [3, 0.77, 12, 8],
-    [4, 0.89, 14, 9],
-    [5, 1, 16, 10],
+    [1, 0.45, 6, 4],
+    [2, 0.63, 8, 5],
+    [3, 0.77, 10, 6],
+    [4, 0.89, 12, 7],
+    [5, 1, 13, 8],
   ]) {
     const match = {
       ...game,
@@ -99,7 +103,7 @@ test('equal teams scale gains and losses symmetrically around 65', () => {
     [1, 6, 0],
   ]
   assert.ok(personal(f, 0) > 0 && personal(f, 1) < 0)
-  assert.equal(rank(demo())[0].value, 1256)
+  assert.equal(rank(demo())[0].value, 1245)
 })
 test('a mixed ledger scores only appearances, with in-game estimates on the same scale', () => {
   const games = demo(49, true)
@@ -115,9 +119,10 @@ test('a mixed ledger scores only appearances, with in-game estimates on the same
       const side = roster(b.game, 1).includes(b.p) ? 1 : 2
       assert.equal(b.open, i ? p.history[i - 1].close : 1000)
       assert.equal(b.close - b.open, b.team + b.perf)
+      assert.equal(b.perf, b.combat + b.extra)
       assert.equal(b.win, b.game.winner === side)
-      assert.ok(b.high - b.open <= Math.round(62 * weight(n)))
-      assert.ok(b.open - b.low <= Math.round(62 * weight(n)))
+      assert.ok(b.high - b.open <= Math.round(56 * weight(n)))
+      assert.ok(b.open - b.low <= Math.round(56 * weight(n)))
     }
   }
   const solo = games.find((g) => g.blueSize === 1)!
@@ -125,7 +130,13 @@ test('a mixed ledger scores only appearances, with in-game estimates on the same
     {
       ...solo,
       winner: 1,
-      players: solo.players.map((p) => ({ ...p, k: 0, d: 0, a: 0 })),
+      players: solo.players.map((p) => ({
+        ...p,
+        metrics: undefined,
+        k: 0,
+        d: 0,
+        a: 0,
+      })),
       frames: [
         [
           [100, 0, 0],
@@ -134,8 +145,8 @@ test('a mixed ledger scores only appearances, with in-game estimates on the same
       ],
     },
   ])
-  assert.equal(top.history[0].high, 1020)
-  assert.equal(bottom.history[0].low, 980)
+  assert.equal(top.history[0].high, 1018)
+  assert.equal(bottom.history[0].low, 982)
 })
 test('only legacy 5v5 backups can omit blueSize, ARAM is excluded', () => {
   const [old] = demo()
@@ -152,4 +163,110 @@ test('only legacy 5v5 backups can omit blueSize, ARAM is excluded', () => {
     assert.deepEqual(rank([bad]), [])
   }
   assert.equal(validate([{ ...small, frames: old.frames }]), false)
+})
+
+function even(): Game {
+  const [g] = demo()
+  return {
+    ...g,
+    mode: 'rift',
+    winner: 2,
+    frames: undefined,
+    players: g.players.map((p) => ({ ...p, k: 2, d: 3, a: 5 })),
+  }
+}
+function firstBar(g: Game, i: number) {
+  return rank([g]).find((s) => s.name === g.players[i].name)!.history[0]
+}
+
+test('loss can earn value and a poor performance can lose value on a win', () => {
+  const g = even()
+  g.players[0].a = 8
+  g.players[0].d = 1
+  g.players[5].a = 0
+  g.players[5].d = 6
+  const good = firstBar(g, 0),
+    poor = firstBar(g, 5)
+  assert.deepEqual(
+    [good.team, good.perf, good.score, good.close],
+    [-13, 14, 71, 1001],
+  )
+  assert.ok(poor.win && poor.close < 1000 && poor.score < 65)
+  g.winner = 1
+  const flipped = firstBar(g, 0)
+  assert.equal(flipped.perf, good.perf)
+  assert.equal(flipped.score - good.score, 16)
+  assert.equal(flipped.close - good.close, 26)
+})
+
+test('each complete stat can contribute, and correlated stats are not stacked', () => {
+  const g = even()
+  for (const field of [
+    'damage',
+    'control',
+    'mitigation',
+    'vision',
+    'objectives',
+    'healing',
+    'shielding',
+  ] as Metric[]) {
+    for (const [i, p] of g.players.entries())
+      p.metrics = { [field]: i === 1 ? 50000 : 0 }
+    assert.deepEqual(comparableMetrics(g), [field])
+    const b = firstBar(g, 1)
+    assert.equal(b.specialty, field)
+    assert.equal(b.extra, 5)
+    assert.equal(b.score, 62)
+    assert.equal(b.close, 992)
+    for (const [i, p] of g.players.entries())
+      p.metrics!.damage = i === 1 ? 50000 : 0
+    assert.equal(firstBar(g, 1).extra, 5)
+    assert.equal(firstBar(g, 8).extra, 0)
+  }
+})
+
+test('ignore missing fields for all participants, all-zero fields, and vision on Hextech', () => {
+  const g = even()
+  for (const [i, p] of g.players.entries())
+    p.metrics = { control: 0, vision: !i ? 100 : 0, damage: !i ? 40000 : 0 }
+  delete g.players[9].metrics!.damage
+  assert.deepEqual(comparableMetrics(g), ['vision'])
+  g.mode = 'hex'
+  assert.deepEqual(comparableMetrics(g), [])
+  assert.ok(contributions(g).every((s) => s.adjustment === 0))
+  assert.equal(firstBar(g, 0).score, 57)
+  assert.equal(validate([g]), true)
+  for (const metrics of [
+    { damage: -1 },
+    { damage: 1.5 },
+    { unknown: 2 },
+    { damage: null },
+    'bad',
+    [],
+  ]) {
+    assert.equal(
+      validate([
+        {
+          ...g,
+          players: [{ ...g.players[0], metrics }, ...g.players.slice(1)],
+        },
+      ]),
+      false,
+    )
+  }
+})
+
+test('an individual standout is capped and cannot leak final statistics into historical wicks', () => {
+  const g = even()
+  g.players[0].a = 100
+  const noData = firstBar(g, 0)
+  g.players.forEach((p, i) => {
+    p.metrics = { healing: i === 0 ? 50000 : 0 }
+  })
+  const b = firstBar(g, 0)
+  assert.equal(b.perf, 30)
+  assert.equal(b.extra, 0)
+  assert.equal(b.close, noData.close)
+  assert.equal(b.high - b.low, Math.abs(b.close - b.open))
+  assert.deepEqual([b.low, b.high], [noData.low, noData.high])
 })

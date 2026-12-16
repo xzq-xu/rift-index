@@ -45,7 +45,7 @@ func (s snapshot) game(now time.Time) (Game, bool) {
 			if heroNames[strings.ToLower(h)] == "" && p.RawChampionName != "" {
 				h = hero(p.RawChampionName)
 			}
-			g.Players = append(g.Players, Player{p.name(), h, p.Scores.Kills, p.Scores.Deaths, p.Scores.Assists})
+			g.Players = append(g.Players, Player{Name: p.name(), Hero: h, K: p.Scores.Kills, D: p.Scores.Deaths, A: p.Scores.Assists})
 		}
 		if len(g.Players) != g.BlueSize*(i+1) {
 			return Game{}, false

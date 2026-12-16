@@ -268,7 +268,7 @@ export function Backfill({
       )}
       {report?.done && report.total > 0 && !games.length && (
         <p>
-          没有找到可新增的内战。可以扩大范围、按 ID
+          没有找到可新增或补全的内战。可以扩大范围、按 ID
           补查，或导入其他参赛朋友导出的战绩文件。
         </p>
       )}
@@ -337,6 +337,9 @@ export function Backfill({
                 />
                 <span>
                   <b>
+                    {ledger.games.some((existing) => existing.id === g.id) && (
+                      <span className="gold">补全数据 · </span>
+                    )}
                     {new Date(g.time).getFullYear()}/{date(g.time, true)}　
                     {modes[g.mode]}　{clock(g.duration)}　
                     <span className="gold">

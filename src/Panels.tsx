@@ -15,6 +15,9 @@ import {
   clock,
   date,
   fmt,
+  comparableMetrics,
+  metrics,
+  scoring,
   modes,
   sign,
   tone,
@@ -81,8 +84,8 @@ export function Rules() {
       <h3>人数如何影响评分？</h3>
       <p>
         人数越少，单局对身价的影响越小。单局评分也会向 65
-        分靠拢。比如双方实力相当、个人表现持平时，5v5 获胜加 16 点，3v3 获胜加
-        12 点。
+        分靠拢。比如双方实力相当、个人表现持平时，5v5 获胜加 13 点，3v3 获胜加
+        10 点。
       </p>
       <div className="weight-grid">
         {[1, 2, 3, 4, 5].map((n) => (
@@ -94,9 +97,12 @@ export function Rules() {
       </div>
       <h3>个人表现看什么？</h3>
       <p>
-        击杀和助攻都算一次参战。和本局队友平均值相比，参战越多、死亡越少，表现分越高，范围为
-        −30 到 +30。1v1
-        使用两人的平均值作为比较基准。逆风也有机会涨身价。推塔、视野、承伤等贡献暂未计入。
+        每次击杀或助攻都算一次参战。与队内平均水平相比，参战越多、死亡越少，表现分越高。1v1
+        比较双方。个人表现最多加减 30 点。比如势均力敌的 5v5 里，输掉比赛扣 13
+        点，个人表现加 17 点，最终身价仍涨 4 点。
+      </p>
+      <p>
+        结算数据齐全时，还会看英雄伤害、伤害减免、控制、目标伤害、给队友的治疗和护盾。峡谷另计视野。只比较全场都有记录的项目，取每人最突出的单项做小幅修正。没有这些数据时只用击杀、死亡和助攻。点开一局的「身价拆分」可查看每人明细。
       </p>
       <h3>怎样读一根 K 线？</h3>
       <p>
@@ -106,8 +112,8 @@ export function Rules() {
       </p>
       <h3>单局评分和潜力分</h3>
       <p>
-        原始评分从 65 起算，叠加表现分，胜负再加减 10 分，限制在 0 到
-        100。潜力分取近 20 局调整后评分最高的四分之一的均分，不足 5 局时向 65
+        原始评分从 65 起算，叠加表现分，胜负再加减 {scoring.result} 分，限制在 0
+        到 100。潜力分取近 20 局调整后评分最高的四分之一的均分，不足 5 局时向 65
         分收拢。它反映近期打出过的高水平，无法预测下一局。
       </p>
       <details>
@@ -118,13 +124,20 @@ export function Rules() {
           人数系数。局中身价变化采用相同系数，所有变化量四舍五入到整数。
         </p>
         <p>
-          预期胜率 = 1 ÷ (1 + 10 ^ ((对方均价 − 己方均价) ÷ 400))。胜负分 = 32 ×
-          (实际胜负 − 预期胜率)，胜为 1，败为 0。
+          预期胜率 = 1 ÷ (1 + 10 ^ ((对方均价 − 己方均价) ÷ 400))。胜负分 ={' '}
+          {scoring.elo} × (实际胜负 − 预期胜率)，胜为 1，败为
+          0。身价直接使用表现分，胜负只计一次。
         </p>
         <p>
-          表现分 = 32 × (个人参战 − 队均参战) ÷ (队均参战 + 3) + 22 × (队均死亡
-          − 个人死亡) ÷ (队均死亡 + 3)。局中估值用 14 × tanh(击杀差 ÷ 模式系数)
-          暂代胜负分，峡谷系数为 7，大乱斗为 14。
+          参战与生存 = 32 × (个人参战 − 队均参战) ÷ (队均参战 + 3) + 22 ×
+          (队均死亡 − 个人死亡) ÷ (队均死亡 + 3)。局中估值用 {scoring.lead} ×
+          tanh(击杀差 ÷ 模式系数) 暂代胜负分，峡谷系数为 7，大乱斗为 14。
+        </p>
+        <p>
+          各单项取 (个人值 − 队均值) ÷ (队均值 + 平滑值)，限制在 0 至
+          1，取最高值。专项修正 = {scoring.extra} × (个人最高值 −
+          队内最高值的平均数)。参战与生存分加上修正前后都限制在
+          ±30。仅在结算后应用修正，局中采样不使用结算数据。
         </p>
       </details>
       <p className="note">
@@ -363,6 +376,15 @@ export function Details({
 }) {
   const [deleting, del] = useState(false),
     [err, say] = useState('')
+  const [view, switchView] = useState('战绩总览')
+  const keys = comparableMetrics(game)
+  const breakdown = view === '身价拆分'
+  const raw = view === '贡献数据'
+  const columns = raw
+    ? keys.map((k) => metrics[k].label)
+    : breakdown
+      ? ['胜负', '参战生存', '专项修正', '个人合计', '涨跌']
+      : ['击杀 / 死亡 / 助攻', '评分', '潜力', '身价', '涨跌']
   async function change(winner?: number) {
     try {
       await ledger.act(winner ? 'confirm' : 'remove', { id: game.id, winner })
@@ -396,62 +418,136 @@ export function Details({
           暂未计入排行。请核对是否为自定义峡谷或海克斯内战，确认胜方后即可计入。
         </p>
       )}
-      {([1, 2] as const).map((side) => {
-        const team = roster(game, side)
-        return (
-          <section className="team" key={side}>
-            <h3 className={side === 1 ? 'blue' : 'rise'}>
-              {side === 1 ? '蓝色方' : '红色方'}
-              {' · '}
-              {team.reduce((s, p) => s + p.k, 0)} 杀{' '}
-              {game.winner === side && <span>胜利</span>}
-            </h3>
-            <div className="detail-row labels">
-              <span>玩家 / 英雄</span>
-              <span>击杀 / 死亡 / 助攻</span>
-              <span>评分</span>
-              <span>潜力</span>
-              <span>身价</span>
-              <span>涨跌</span>
-            </div>
-            {team.map((p) => {
-              const bar = profiles
-                .find((s) => s.name === p.name)
-                ?.history.find((b) => b.game.id === game.id)
-              return (
+      {!game.pending && (
+        <>
+          <div className="tabs detail-tabs">
+            {['战绩总览', '身价拆分', ...(keys.length ? ['贡献数据'] : [])].map(
+              (label) => (
                 <button
-                  className="detail-row"
-                  key={p.name}
-                  disabled={!bar}
-                  onClick={() => pick(p.name)}
-                  title={
-                    bar
-                      ? '胜负 ' + sign(bar.team) + '，个人 ' + sign(bar.perf)
-                      : p.name
-                  }
+                  key={label}
+                  aria-pressed={view === label}
+                  onClick={() => switchView(label)}
                 >
-                  <span className="identity">
-                    <Icon id={p.hero} size={30} />
-                    <span>
-                      {p.name}
-                      <small>{champion(p.hero)}</small>
-                    </span>
-                  </span>
-                  <span>
-                    {p.k} / {p.d} / {p.a}
-                  </span>
-                  <span>{bar?.score ?? '—'}</span>
-                  <span>{bar?.potential ?? '—'}</span>
-                  <span>{bar ? fmt(bar.close) : '—'}</span>
-                  <b className={tone(bar ? bar.close - bar.open : 0)}>
-                    {bar ? sign(bar.close - bar.open) : '—'}
-                  </b>
+                  {label}
                 </button>
-              )
-            })}
-          </section>
-        )
-      })}
+              ),
+            )}
+          </div>
+          {breakdown && (
+            <p className="calculation-note">
+              涨跌 = 胜负 + 参战生存 + 专项修正。已计入人数系数。
+              {keys.length
+                ? '小字标出个人强项，修正分取决于该项领先队均的幅度。'
+                : '这局只有 KDA 可用，不作专项修正。'}
+            </p>
+          )}
+          {raw && (
+            <p className="calculation-note">
+              只列出全场数据齐全且有贡献的项目。金色数字表示该项在本队最高，治疗和护盾仅统计对队友的贡献。
+            </p>
+          )}
+        </>
+      )}
+      <div
+        className={
+          raw ? 'raw-table' : breakdown ? 'breakdown-table' : 'result-table'
+        }
+      >
+        {([1, 2] as const).map((side) => {
+          const team = roster(game, side)
+          return (
+            <section
+              className="team"
+              key={side}
+              style={raw ? { minWidth: 136 + keys.length * 74 } : undefined}
+            >
+              <h3 className={side === 1 ? 'blue' : 'rise'}>
+                {side === 1 ? '蓝色方' : '红色方'}
+                {' · '}
+                {team.reduce((s, p) => s + p.k, 0)} 杀{' '}
+                {game.winner === side && <span>胜利</span>}
+              </h3>
+              <div className="detail-row labels">
+                <span>玩家 / 英雄</span>
+                {columns.map((c) => (
+                  <span key={c}>{c}</span>
+                ))}
+              </div>
+              {team.map((p) => {
+                const bar = profiles
+                  .find((s) => s.name === p.name)
+                  ?.history.find((b) => b.game.id === game.id)
+                return (
+                  <button
+                    className="detail-row"
+                    key={p.name}
+                    disabled={!bar}
+                    onClick={() => pick(p.name)}
+                    title={
+                      bar
+                        ? '胜负 ' + sign(bar.team) + '，个人 ' + sign(bar.perf)
+                        : p.name
+                    }
+                  >
+                    <span className="identity">
+                      <Icon id={p.hero} size={30} />
+                      <span>
+                        {p.name}
+                        <small>{champion(p.hero)}</small>
+                      </span>
+                    </span>
+                    {raw ? (
+                      keys.map((k) => {
+                        const value = p.metrics![k]!
+                        const best =
+                          value > 0 &&
+                          team.every((q) => q.metrics![k]! <= value)
+                        return (
+                          <span key={k} className={best ? 'gold' : ''}>
+                            {fmt(value)}
+                          </span>
+                        )
+                      })
+                    ) : (
+                      <>
+                        {breakdown && bar ? (
+                          <>
+                            <span className={tone(bar.team)}>
+                              {sign(bar.team)}
+                            </span>
+                            <span className={tone(bar.combat)}>
+                              {sign(bar.combat)}
+                            </span>
+                            <span className={tone(bar.extra)}>
+                              {keys.length ? sign(bar.extra) : '—'}
+                              {bar.specialty && (
+                                <small>{metrics[bar.specialty].label}</small>
+                              )}
+                            </span>
+                            <b className={tone(bar.perf)}>{sign(bar.perf)}</b>
+                          </>
+                        ) : (
+                          <>
+                            <span>
+                              {p.k} / {p.d} / {p.a}
+                            </span>
+                            <span>{bar?.score ?? '—'}</span>
+                            <span>{bar?.potential ?? '—'}</span>
+                            <span>{bar ? fmt(bar.close) : '—'}</span>
+                          </>
+                        )}
+                        <b className={tone(bar ? bar.close - bar.open : 0)}>
+                          {bar ? sign(bar.close - bar.open) : '—'}
+                        </b>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
+            </section>
+          )
+        })}
+      </div>
       {!shared && game.source !== 'demo' && (
         <div className="actions">
           {deleting ? (
