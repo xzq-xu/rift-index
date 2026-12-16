@@ -3,28 +3,40 @@ name: Release
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and publish
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    # The locked Playwright version provides Chromium builds for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check version tag
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || {
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || {
             echo "Expected v1.2.3 or v1.2.3-rc.1" >&2
             exit 1
           }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -37,7 +49,7 @@ jobs:
       - run: npm test
       - name: Build Windows and offline packages
         env:
-          VITE_RIFT_VERSION: ${{ github.ref_name }}
+          VITE_RIFT_VERSION: ${{ env.RELEASE_TAG }}
         run: npm run package:win
       - run: go vet ./... && go test -race ./...
       - name: Check packages
@@ -68,7 +80,7 @@ jobs:
 
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -83,12 +95,12 @@ jobs:
         shell: bash
         run: |
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease --latest=false)
           fi
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "峡谷身价 · Rift Index $GITHUB_REF_NAME" \
+            --title "峡谷身价 · Rift Index $RELEASE_TAG" \
             --generate-notes --notes "### 下载与使用
 
           - **RiftIndex-Windows-x64.zip** 含 Windows 助手和中文说明。解压后登录国服客户端，运行 RiftIndex.exe，选择「同步战绩 → 批量回溯」导入历史内战。

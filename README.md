@@ -94,3 +94,5 @@ git push origin v0.1.1
 ```
 
 `v0.1.1-rc.1`、`v0.1.1-alpha.1` 和 `v0.1.1-beta.1` 会标记为预发布。每个版本提供 Windows ZIP、离线 HTML 和 `SHA256SUMS.txt`。在 Windows PowerShell 中运行 `Get-FileHash .\RiftIndex-Windows-x64.zip -Algorithm SHA256`，将结果与同版校验文件中的对应值比较。
+
+若推送标签后因构建环境问题未完成发布，可在修复工作流后从「Actions → Release → Run workflow」选择 `main`，填写已有标签重试。构建使用该标签的源码，已有 Release 不会被覆盖。
