@@ -1,0 +1,15 @@
+.DS_Store
+node_modules/
+dist/
+release/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+games.json
+games.json.tmp
+峡谷身价-*.json
+峡谷身价-*.html
+/RiftIndex.exe
+/riftindex
