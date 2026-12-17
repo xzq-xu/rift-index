@@ -355,7 +355,7 @@ func lookupGame(c reader, l *Ledger, id string) string {
 func (l *Ledger) syncHistory() { l.query("") }
 func (l *Ledger) query(id string) {
 	l.Lock()
-	if l.Busy {
+	if l.Busy || l.stopping {
 		l.Unlock()
 		return
 	}

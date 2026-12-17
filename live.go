@@ -216,6 +216,9 @@ func (l *Ledger) updateLive(r *recording, s *snapshot, now time.Time, gameflow f
 	hint := "等待对局"
 	var opening *Opening
 	if s != nil {
+		// Include loading, ordinary queues and unclassified games, even
+		// before the first complete scoreboard or LCU response arrives.
+		l.holdUpdates(now.Add(50 * time.Second))
 		g, ok := s.game(now)
 		if ok {
 			if g.Duration+60 < r.last.Duration || r.ended && !s.ended() && g.Duration < r.last.Duration {

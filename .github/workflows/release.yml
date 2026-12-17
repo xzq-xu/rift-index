@@ -21,6 +21,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows-update.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
   build:
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     # The locked Playwright version provides Chromium builds for Ubuntu 24.04.
@@ -52,6 +56,8 @@ jobs:
           VITE_RIFT_VERSION: ${{ env.RELEASE_TAG }}
         run: npm run package:win
       - run: go vet ./... && go test -race ./...
+        env:
+          RIFT_TEST_BUNDLE: release/RiftIndex-Windows-x64.zip
       - name: Check packages
         working-directory: release
         run: |
@@ -59,6 +65,7 @@ jobs:
           unzip -t RiftIndex-Windows-x64.zip
           unzip -p RiftIndex-Windows-x64.zip RiftIndex.exe | cmp - RiftIndex.exe
           cmp RiftIndex-Offline.html ../dist/index.html
+          cp ../update.pub .
       - name: Test dashboard, import and sharing
         run: |
           npx playwright install --with-deps --only-shell chromium
@@ -77,9 +84,10 @@ jobs:
             release/RiftIndex-Windows-x64.zip
             release/RiftIndex-Offline.html
             release/SHA256SUMS.txt
+            release/update.pub
 
   publish:
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -89,6 +97,31 @@ jobs:
         with:
           name: packages
       - run: sha256sum -c SHA256SUMS.txt
+      # No checkout or package scripts in this job. Only this step has the
+      # signing key, and the public key must match the one in the build.
+      - name: Sign the tagged Windows package
+        env:
+          RIFT_UPDATE_KEY: ${{ secrets.RIFT_UPDATE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { createPrivateKey, createPublicKey, createHash, sign, verify } from 'node:crypto'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const key = createPrivateKey({
+            key: Buffer.from(process.env.RIFT_UPDATE_KEY, 'base64'),
+            format: 'der', type: 'pkcs8'
+          })
+          const pub = createPublicKey(key)
+          const expected = readFileSync('update.pub','utf8').trim()
+          if (pub.asymmetricKeyType !== 'ed25519' ||
+            Buffer.from(pub.export({format:'jwk'}).x,'base64url').toString('base64') !== expected)
+            throw Error('Signing key does not match the pinned public key')
+          const file = 'RiftIndex-Windows-x64.zip'
+          const digest = createHash('sha256').update(readFileSync(file)).digest('hex')
+          const message = Buffer.from('rift-index/windows-amd64/v1\n' + process.env.RELEASE_TAG + '\n' + digest + '\n')
+          const sig = sign(null, message, key)
+          if (!verify(null, message, pub, sig)) throw Error('Invalid signature')
+          writeFileSync(file + '.sig', sig)
+          NODE
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -106,6 +139,7 @@ jobs:
           - **RiftIndex-Windows-x64.zip** 含 Windows 助手和中文说明。解压后登录国服客户端，运行 RiftIndex.exe，选择「同步战绩 → 批量回溯」导入历史内战。
           - **RiftIndex-Offline.html** 可直接打开查看演示或导入备份。自动采集需要 Windows 助手。
           - **SHA256SUMS.txt** 用于核对以上两个文件。
+          - **RiftIndex-Windows-x64.zip.sig** 供助手自动验证更新。手动下载 Windows ZIP 即可，无需另存签名。
 
-          程序暂未签名。历史查询范围取决于国服客户端和所在大区。请勿在公开 Issue 中上传战绩、账号或会话信息。" \
-            "${flags[@]}" RiftIndex-Windows-x64.zip RiftIndex-Offline.html SHA256SUMS.txt
+          程序尚无 Windows Authenticode 签名。历史查询范围取决于国服客户端和所在大区。请勿在公开 Issue 中上传战绩、账号或会话信息。" \
+            "${flags[@]}" RiftIndex-Windows-x64.zip RiftIndex-Windows-x64.zip.sig RiftIndex-Offline.html SHA256SUMS.txt

@@ -2028,3 +2028,50 @@ dialog:has(.batch) {
     min-height: 52px;
   }
 }
+
+.update-settings {
+  color: var(--gold);
+  margin-left: 16px;
+}
+.update-banner,
+.update-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+.update-banner {
+  width: 100%;
+  color: var(--gold);
+  margin-top: 16px;
+  background: #e6bf6a0e;
+  border: 1px solid #f4be6236;
+  border-radius: 9px;
+  padding: 10px 16px;
+}
+.update-banner svg:last-child,
+.update-info button {
+  margin-left: auto;
+}
+.app-update .lined {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.app-update label {
+  display: flex;
+  align-items: center;
+}
+.update-info {
+  color: var(--sub);
+}
+.update-info button {
+  flex: none;
+  color: var(--gold);
+}
+.update-info button:disabled {
+  opacity: 0.5;
+}
+.app-update .note {
+  margin: 8px 0 0;
+}

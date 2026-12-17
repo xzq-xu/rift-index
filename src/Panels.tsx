@@ -358,6 +358,55 @@ export function Sync({
         {native ? '分享页只包含已计分的对局，朋友用浏览器打开即可查看。' : ''}
         文件含玩家 ID 和战绩，请只分享给同意参与的好友。
       </p>
+      {native && status.update && (
+        <section className="app-update">
+          <div className="lined">
+            <h3>
+              <RefreshCw size={17} />
+              助手更新 <small>{status.update.current}</small>
+            </h3>
+            <label className="auto-switch">
+              <input
+                type="checkbox"
+                checked={status.update.auto}
+                disabled={busy || status.update.phase === 'installing'}
+                onChange={() =>
+                  run(() =>
+                    ledger.update(status.update?.auto ? 'disable' : 'enable'),
+                  )
+                }
+              />
+              自动更新
+            </label>
+          </div>
+          <div className="update-info">
+            <span
+              aria-live="polite"
+              className={status.update.phase === 'error' ? 'rise' : ''}
+            >
+              {status.update.message || '仅安装通过签名验证的 GitHub 正式版'}
+              {status.update.phase === 'downloading' &&
+                ' · ' + (status.update.progress ?? 0) + '%'}
+            </span>
+            <button
+              className="link"
+              disabled={
+                busy ||
+                ['checking', 'downloading', 'waiting', 'installing'].includes(
+                  status.update.phase,
+                )
+              }
+              onClick={() => run(() => ledger.update('check'))}
+            >
+              检查并更新
+            </button>
+          </div>
+          <p className="note">
+            仅从 GitHub Releases
+            获取正式版。关闭弹窗后，助手会在空闲时自动安装并重启，保留本机战绩。
+          </p>
+        </section>
+      )}
     </div>
   )
 }

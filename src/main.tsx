@@ -469,6 +469,12 @@ function App() {
   const [size, setSize] = useState(0)
   const [modal, set] = useState<Modal>(null)
   const close = () => set(null)
+  const openUpdates = () => {
+    set('sync')
+    requestAnimationFrame(() => {
+      document.querySelector('.app-update')?.scrollIntoView({ block: 'end' })
+    })
+  }
   const data = sample ? example : games
   const available = useMemo(
     () => data.filter((g) => mode === 'all' || g.mode === mode),
@@ -569,6 +575,22 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {native &&
+          status.update &&
+          ['downloading', 'waiting', 'installing', 'updated'].includes(
+            status.update.phase,
+          ) && (
+            <button className="update-banner" onClick={openUpdates}>
+              <RefreshCw
+                size={15}
+                className={status.update.phase === 'downloading' ? 'spin' : ''}
+              />
+              {status.update.message}
+              {status.update.phase === 'downloading' &&
+                ' · ' + (status.update.progress ?? 0) + '%'}
+              <ChevronRight size={16} />
+            </button>
+          )}
         {tab === 3 ? (
           <Preview
             ledger={ledger}
@@ -713,6 +735,11 @@ function App() {
       <footer>
         峡谷身价 {import.meta.env.VITE_RIFT_VERSION}
         　·　好友自定义内战　·　仅供复盘参考
+        {native && status.update && (
+          <button className="update-settings" onClick={openUpdates}>
+            {status.update.phase === 'error' ? '查看更新提示' : '更新设置'}
+          </button>
+        )}
       </footer>
       {modal && (
         <Dialog

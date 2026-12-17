@@ -354,7 +354,7 @@ func (l *Ledger) backfill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l.Lock()
-	if l.scanning {
+	if l.scanning || l.stopping {
 		l.Unlock()
 		http.Error(w, "Busy", 409)
 		return

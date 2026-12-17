@@ -1,0 +1,38 @@
+name: Windows updater
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'update*.go'
+      - 'main.go'
+      - '.github/workflows/windows-update.yml'
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  swap:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 'stable'
+          cache: false
+      - name: Replace a running app and recover from a failed first boot
+        env:
+          RIFT_TEST_SWAP: '1'
+        run: |
+          New-Item -ItemType Directory -Path dist -Force
+          Set-Content -Path dist/index.html -Value '<html></html>'
+          go test -count=1 -v -run '^TestUpdate' .

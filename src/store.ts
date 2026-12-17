@@ -44,7 +44,24 @@ const read = (): Game[] => {
   } catch {}
   return []
 }
+type AppUpdate = {
+  current: string
+  auto: boolean
+  latest?: string
+  phase:
+    | 'idle'
+    | 'checking'
+    | 'current'
+    | 'downloading'
+    | 'waiting'
+    | 'installing'
+    | 'updated'
+    | 'error'
+  message: string
+  progress?: number
+}
 type Status = {
+  update?: AppUpdate
   version: number
   opening?: Opening
   history: string
@@ -83,9 +100,23 @@ export function useLedger() {
     const id = ++seq.current
     try {
       const { games: list, ...state }: Status = await call(
-        'state?version=' + version.current,
+        'state?version=' +
+          version.current +
+          (document.querySelector('dialog[open]') ? '&editing=1' : ''),
       )
       if (seq.current !== id) return
+      // The new executable serves a matching single-file dashboard. Reload
+      // only the local app, never a portable snapshot or an open dialog.
+      const build = import.meta.env.VITE_RIFT_VERSION
+      if (
+        state.update &&
+        build &&
+        build !== state.update.current &&
+        !document.querySelector('dialog[open]')
+      ) {
+        location.reload()
+        return
+      }
       if (list) {
         if (
           list.length &&
@@ -160,7 +191,11 @@ export function useLedger() {
     setSample(false)
     return action === 'import' ? updated.size : next.length - games.length
   }
-  return { games, sample, setSample, status, act }
+  async function update(action: 'check' | 'enable' | 'disable') {
+    await call('update', { action })
+    await refresh()
+  }
+  return { games, sample, setSample, status, act, update }
 }
 export type Ledger = ReturnType<typeof useLedger>
 export function download(games: Game[]) {

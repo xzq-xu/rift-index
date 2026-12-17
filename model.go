@@ -243,11 +243,23 @@ type Status struct {
 type Ledger struct {
 	sync.Mutex
 	Status
-	path     string
-	games    []Game
-	excluded map[string]bool
-	scanning bool
+	path        string
+	games       []Game
+	excluded    map[string]bool
+	scanning    bool
+	updates     *updater
+	updateAfter time.Time
+	stopping    bool
 }
+
+func (l *Ledger) holdUpdates(until time.Time) {
+	l.Lock()
+	defer l.Unlock()
+	if l.updateAfter.Before(until) {
+		l.updateAfter = until
+	}
+}
+
 type fileData struct {
 	Games    []Game          `json:"games"`
 	Excluded map[string]bool `json:"excluded,omitempty"`

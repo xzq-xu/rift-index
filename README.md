@@ -12,7 +12,7 @@
 
 一位参赛朋友运行 Windows 助手即可采集双方战绩。只统计双方人数相等的自定义召唤师峡谷和海克斯大乱斗。支持 1v1、2v2、3v3、4v4、5v5。缺席时身价不变。
 
-**首次使用**　建议先下载离线 HTML 体验演示数据。需要查询战绩时再下载 Windows 助手。Windows 程序暂未签名，国服历史接口尚未在 Windows 实机上验证。
+**首次使用**　建议先下载离线 HTML 体验演示数据。需要查询战绩时再下载 Windows 助手。Windows 程序尚无 Authenticode 签名，国服历史接口尚未在 Windows 实机上验证。
 
 ## 在 Windows 上使用
 
@@ -23,6 +23,16 @@
 5. 点击玩家头像或右侧排行切换视角。点选一根 K 线打开双方详情，在「身价拆分」里查看每个人的涨跌原因。如果有完整的结算指标，还可以在「贡献数据」里比较各项原始数据。按模式和人数筛选后，排行、K 线和潜力分都会按所选对局从头重算。玩家对比可同时看最多 5 人，横轴按个人出场序号对齐。
 6. 退出时关闭控制台或按 Ctrl+C。只关闭浏览器仍会在后台采集。下次开黑再次运行程序即可。
 
+## Windows 助手自动更新
+
+v0.2.0 及更早的版本需要手动升级一次。退出旧助手，从 [GitHub Releases](https://github.com/xzq-xu/rift-index/releases/latest) 下载 Windows ZIP，解压到自己的可写文件夹，再运行原名为 `RiftIndex.exe` 的程序。沿用同一 Windows 用户的战绩，不用重新导入。请勿直接从压缩包内启动。
+
+- 从 v0.3.0 起，Windows 正式版默认在启动时和运行期间每 6 小时检查 GitHub 最新正式版。只安装版本号更高的正式包。离线 HTML 和分享快照不会检查或下载更新。
+- 在看板底部点「更新设置」，或进入「同步战绩 → 助手更新」，可以查看当前版本、关闭自动更新或手动「检查并更新」。开关保存在本机。手动检查发现新版时会自动下载安装。
+- 更新时仅向 GitHub 请求版本信息、签名和 Windows 压缩包，不会附带战绩、玩家 ID 或游戏会话。助手先检查发布签名与 SHA-256，再等待空闲。检测到游戏进行中、结算等待、同步战绩、批量回溯或看板弹窗仍在操作时，暂缓安装。关闭弹窗后稍等片刻，助手会原地替换程序并重启，已打开的看板会自动刷新。
+- 更新只替换程序文件。战绩与更新设置分别在 `%LOCALAPPDATA%\RiftIndex\games.json` 和 `updates.json`。如果 GitHub 暂时无法访问、校验失败或所在文件夹不可写，仍可使用原版本。新版首次启动时若未能打开原战绩或接管本机端口，助手会尝试恢复旧版，并暂停自动重试该版本。可在「更新设置」里手动重试。
+- 单独的 `.sig` 是助手使用的 Ed25519 更新签名，手动安装仅需下载 ZIP。Windows 系统仍可能提示未知发布者。
+
 ## 开局前瞻
 
 开打前保留 Windows 助手和本机看板。进入游戏后，助手会等客户端确认自定义模式，并连续两次读到一致的双方名单。确认后，已打开的看板会自动切到「开局前瞻」。同一页面内每局只切一次，可以取消勾选「开局自动切换」。选人阶段不会触发，也不会把浏览器强制切到前台。若客户端未确认自定义，助手会等待，不会展示未经确认的对局。
@@ -31,8 +41,6 @@
 - **看手感**　可查看身价、近五局胜负、本英雄战绩和连胜。历史交锋统计两人分属敌对队伍时各自的胜场，蓝方玩家在左，红方玩家在右，不限当时的分路。点击「复制前瞻」后可自行分享给同意参与的好友。助手不会自动发消息。
 - **估胜率**　仅用本机记录中在本局开打前已结算的同模式内战，按原有人数系数重算身价。新人按 1,000 起算。蓝方基础胜率 = 1 ÷ (1 + 10 ^ ((红方平均身价 − 蓝方平均身价) ÷ 400))。每人的样本比例为已打局数除以 5，最高 100%。取两队平均样本比例中较低的一方，用它乘以基础胜率与 50% 的差值，再加回 50%。任一队全无历史时显示五五开。英雄选择、当局比分和结果都不参与估算。该估算仅供好友娱乐，未做实战准确率校准。
 - **回看旧局**　没有正在进行的内战时，可在「开局前瞻」选择往期对局，先猜胜负再点「揭晓赛果」。不会使用本局及之后的成绩。旧战绩不含分路，默认按身价对照。离线 HTML 和分享快照也能回看，实时识别需要 Windows 助手。
-
-从 v0.1.1 升级请先退出旧助手，再解压并启动新版。同一 Windows 用户的历史数据自动沿用，评分规则不变。
 
 ## 第一次使用时补入历史内战
 
@@ -79,7 +87,7 @@ K 线实体连接局前和局后身价。影线包含约每 30 秒采集的局�
 - 启动、结算后和按 ID 补查通过本机客户端接口 LCU 读取。只有用户手动发起按场次回溯时，助手会使用当前会话经 HTTPS 向本人所在大区的腾讯战绩服务（SGP）分页查询。仅支持已配置的大区 HN1、HN10、TJ100、TJ101、NJ100、GZ100、CQ100、BGP2。助手不会将会话密钥写入文件或发给网页。查询范围及可用性取决于服务和客户端版本，未获官方稳定性保证。参考 [Riot 的客户端接口说明](https://developer.riotgames.com/docs/lol#league-client-api)和 [winer 国服实测记录](https://github.com/sunerpy/winer/blob/main/docs/platform-notes.md)。
 - 局中通过 [Riot Live Client Data API](https://developer.riotgames.com/docs/lol#live-client-data-api) 读取本机游戏提供的信息，使用 [Riot 根证书](https://static.developer.riotgames.com/docs/lol/riotgames.pem) 校验 HTTPS 连接。此接口只在对局中可用。没有现场数据时仍可使用历史战绩。
 - 如果提示未找到客户端，确认已进入大厅且客户端的生涯页能加载，再点「查询最近战绩」。如果提示权限不足，检查游戏和助手是否在相同 Windows 用户和权限级别运行。不需要关闭安全软件或向任何人提供登录凭证。客户端没有返回完整详情的老对局无法凭空恢复。
-- 程序为未签名的 Windows x64 构建。本次通过模拟接口、公开响应样本和浏览器测试，尚未连接 Windows 国服实机。若要反馈兼容性问题，提供同步面板的提示、游戏版本和模式即可，请隐去个人信息。
+- Windows x64 程序尚无 Authenticode 签名。本次通过模拟接口、公开响应样本和浏览器测试，尚未连接 Windows 国服实机。若要反馈兼容性问题，提供同步面板的提示、游戏版本和模式即可，请隐去个人信息。
 - 英雄图片、中文名称来自 [Riot Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon)，使用 16.24.1 英雄数据和部分原画。本工具与 Riot Games 或腾讯无隶属关系，未经其背书。
 
 ## 开发和验证
@@ -97,22 +105,26 @@ npm test
 go test ./...
 go vet ./...
 npx playwright install chromium
-npx playwright test tests/web.spec.ts tests/history.spec.ts tests/opening.spec.ts
+npx playwright test tests/web.spec.ts tests/history.spec.ts tests/opening.spec.ts tests/update.spec.ts
 ```
 
 在 Windows、macOS 或 Linux 运行 `npm run package:win`，会重新构建单文件网页、Windows x64 程序和压缩包，在 `release/` 下生成发布文件及校验值。
 
 桌面端集成测试只应用于独立空白目录启动的测试服务器。额外的响应样本测试可通过环境变量 `RIFT_FIXTURES` 指定含有 winer 的 client-list-gz100.json、match-list.json、match-game.json、sgp-match-history-summary.json 以及 Riot Live Client sample.json 的目录。
 
+设置环境变量 `RIFT_TEST_SWAP=1` 后运行 `go test -count=1 -run TestUpdateSwap .`，可用独立测试进程验证正在运行的程序换版和启动失败回退。将 `RIFT_TEST_BUNDLE` 指向本地 Windows ZIP，可验证下载流程与真实程序解包。设置 `RIFT_TEST_PUBLIC=v0.3.0`（替换为当前最新正式版）后运行 `go test -count=1 -run TestUpdatePublished .`，会从公开仓库下载并验证制品，不执行下载内容。
+
 ## 发布版本
 
-推送版本标签后，[Release 工作流](.github/workflows/release.yml) 会自动构建、测试和校验，通过后发布到 [GitHub Releases](https://github.com/xzq-xu/rift-index/releases)。普通分支推送不会触发发布。下面以新版本 `v0.2.1` 为例。
+推送版本标签后，[Release 工作流](.github/workflows/release.yml) 会自动构建、测试和校验，通过后发布到 [GitHub Releases](https://github.com/xzq-xu/rift-index/releases)。普通分支推送不会触发发布。下面以新版本 `v0.3.1` 为例。
 
 ```sh
-git tag -a v0.2.1 -m "Rift Index v0.2.1"
-git push origin v0.2.1
+git tag -a v0.3.1 -m "Rift Index v0.3.1"
+git push origin v0.3.1
 ```
 
-`v0.1.1-rc.1`、`v0.1.1-alpha.1` 和 `v0.1.1-beta.1` 会标记为预发布。每个版本提供 Windows ZIP、离线 HTML 和 `SHA256SUMS.txt`。在 Windows PowerShell 中运行 `Get-FileHash .\RiftIndex-Windows-x64.zip -Algorithm SHA256`，将结果与同版校验文件中的对应值比较。
+`v0.3.1-rc.1`、`v0.3.1-alpha.1` 和 `v0.3.1-beta.1` 会标记为预发布。从 v0.3.0 起，每个版本提供 Windows ZIP、离线 HTML、`SHA256SUMS.txt` 和 `RiftIndex-Windows-x64.zip.sig`。在 Windows PowerShell 中运行 `Get-FileHash .\RiftIndex-Windows-x64.zip -Algorithm SHA256`，将结果与同版校验文件中的对应值比较。
+
+发布任务仅在构建、浏览器测试和 Windows 更新测试通过后签名。仓库 Actions Secret `RIFT_UPDATE_KEY` 保存 Ed25519 私钥的 PKCS#8 DER Base64，`update.pub` 为对应的 32 字节公钥的 Base64。签名覆盖固定平台标识、版本和 ZIP 的 SHA-256。签名密钥缺失或与公钥不匹配时发布会中止。日常发版不要更换密钥。换钥需要使用旧密钥签发兼容新公钥的过渡版本，直接换钥会导致已有安装拒绝新包。Fork 时需配置自己的发布地址和独立密钥。
 
 若推送标签后因构建环境问题未完成发布，可在修复工作流后从「Actions → Release → Run workflow」选择 `main`，填写已有标签重试。构建使用该标签的源码，已有 Release 不会被覆盖。
